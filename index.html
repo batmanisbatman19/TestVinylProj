@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1b22">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Pratsie's SoundBox</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{--bg:#223;--ink:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);transition:background .6s,color .6s}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 28px}
+h1{font-size:20px;letter-spacing:.18em}
+input,button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;padding:7px 12px}
+button{cursor:pointer}
+input::placeholder{color:inherit;opacity:.6}
+main{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+#deck{--s:min(42vh,34vw);position:relative;width:calc(var(--s)*1.75);height:var(--s)}
+#sleeve{position:absolute;left:0;top:0;width:var(--s);height:var(--s);z-index:2;border-radius:4px;box-shadow:0 18px 40px #0006;background:#0003;object-fit:cover}
+#disc{position:absolute;top:2%;left:4%;width:calc(var(--s)*.96);height:calc(var(--s)*.96);border:0;padding:0;border-radius:50%;transition:left .7s cubic-bezier(.2,.8,.2,1)}
+#deck.out #disc{left:calc(var(--s)*.55)}
+#vinyl{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1d1d1d 3px 4px);animation:spin 1.8s linear infinite;animation-play-state:paused}
+#vinyl::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000,#ffffff18,#0000 25%,#0000 50%,#ffffff18,#0000 75%)}
+#label{position:absolute;inset:32%;border-radius:50%;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7% 5%;font-size:11px;text-align:center;overflow:hidden}
+#label::after{content:"";position:absolute;top:calc(50% - 5px);left:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#ddd}
+.playing #vinyl{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+#arm{position:absolute;z-index:3;right:-4%;top:0;width:5px;height:62%;background:currentColor;border-radius:3px;transform-origin:50% 0;transform:rotate(-12deg);transition:transform .8s}
+#arm::before{content:"";position:absolute;top:-11px;left:-9px;width:23px;height:23px;border-radius:50%;background:currentColor}
+#arm::after{content:"";position:absolute;bottom:-12px;left:-5px;width:15px;height:26px;border-radius:3px;background:currentColor}
+.playing #arm{transform:rotate(24deg)}
+#info{position:absolute;left:28px;bottom:20px;max-width:26vw}
+#album{font-size:clamp(22px,3vw,40px);line-height:1.05;margin:6px 0}
+#player{position:absolute;right:28px;bottom:20px;width:min(300px,28vw);font-size:13px}
+#track,#by{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar{height:4px;margin:10px 0;background:#8886}
+#fill{height:100%;width:0;background:currentColor}
+.row{display:flex;gap:8px;align-items:center}
+a{color:inherit}
+#shelf{height:30vh;min-height:170px;display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding:16px 28px 14px;background:#e9e2d5;border-top:1px solid #0002}
+.spine{flex:0 0 30px;height:100%;border:0;border-radius:3px 3px 0 0;padding:10px 0;writing-mode:vertical-rl;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;transition:transform .2s}
+.spine:hover,.spine:focus-visible,.spine.on{transform:translateY(-12px)}
+#setup{position:fixed;inset:0;z-index:9;background:#1c1b22;color:#fff;display:flex;align-items:center;justify-content:center}
+#setup div{display:flex;flex-direction:column;gap:14px;width:min(460px,90vw);line-height:1.5}
+#msg{position:fixed;z-index:10;top:12px;left:50%;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;max-width:90vw}
+
+.playing #arm{transform:rotate(var(--a,38deg))}
+.changing #arm{transform:rotate(-12deg)!important}
+#views{display:flex;border:1px solid currentColor;border-radius:4px}
+#views button{border:0;border-radius:2px}
+#views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#status{font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+#code{position:absolute;left:28px;top:0;width:150px;border-radius:4px}
+#disc{cursor:pointer}
+#cursor{position:fixed;z-index:8;width:58px;height:58px;margin:-29px;border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;pointer-events:none}
+#now{display:flex;gap:10px;align-items:center}
+#now>div{min-width:0}
+#thumb{width:44px;height:44px;border-radius:3px}
+.flyer{position:fixed;z-index:7;pointer-events:none;border-radius:4px;box-shadow:0 18px 40px #0006;object-fit:cover}
+#head{display:none}
+@media(min-width:1px){
+body.pile{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 34vw}
+body.pile header{grid-column:1;grid-row:1;position:relative;z-index:5}
+body.pile main{grid-column:1;grid-row:2;overflow:hidden}
+body.pile #shelf{grid-column:2;grid-row:1/3;height:100%;min-height:0;flex-direction:column;align-items:stretch;overflow:hidden auto;padding:24px 28px}
+body.pile #head{display:block;color:#111;font-size:clamp(26px,3.4vw,48px);line-height:1.02;margin-bottom:18px}
+body.pile .spine{flex:0 0 30px;height:30px;writing-mode:horizontal-tb;border-radius:3px;padding:0 12px;line-height:30px}
+body.pile .spine:hover,body.pile .spine:focus-visible,body.pile .spine.on{transform:translateX(-16px)}
+body.pile #deck{--d:min(96vh,60vw);position:absolute;inset:0;width:auto;height:auto}
+body.pile #disc,body.pile #deck.out #disc{width:var(--d);height:var(--d);left:calc(var(--d)*-.14);top:0}
+body.pile #label{font-size:18px}
+body.pile #arm{right:auto;left:calc(var(--d)*.9);top:3%;height:calc(var(--d)*.55)}
+body.pile.playing #arm{transform:rotate(calc(var(--a,38deg) - 6deg))}
+body.pile #sleeve{left:auto;top:auto;right:24px;bottom:20px;width:20vh;height:20vh}
+body.pile #info,body.pile #code{display:none}
+body.pile #player{left:28px;right:auto;z-index:4;background:var(--bg);padding:12px;border-radius:8px}
+body.pile #refresh,body.pile #logout,body.pile #status{display:none}
+}
+h1{white-space:nowrap}
+#disc{transition:left .7s cubic-bezier(.2,.8,.2,1),transform .55s cubic-bezier(.4,0,.2,1)}
+body.pile #deck:not(.out) #disc{transform:translateX(-105%)}
+.spine.on,body.pile .spine.on{visibility:hidden}
+#bar{height:14px;margin:6px 0;cursor:pointer;background:linear-gradient(#8886,#8886) center/100% 4px no-repeat;display:flex;align-items:center}
+#fill{height:4px}
+.row button{min-width:42px}
+.flyer{box-shadow:none;border-radius:3px}
+.flyer img,.flyer span{position:absolute;inset:0;width:100%;height:100%;border-radius:3px}
+.flyer img{object-fit:cover;box-shadow:0 18px 40px #0006}
+@media(max-width:1100px){h1{font-size:15px}#search{width:150px}}
+body:not(.pile) #deck.away #disc{visibility:hidden}
+body{height:100dvh}
+@media(max-width:700px){
+header{flex-wrap:wrap;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
+h1{font-size:13px}
+header .row{width:100%}
+#search{flex:1;min-width:0;width:auto;font-size:16px}
+#status,#code,body.pile #info{display:none}
+header button{font-size:13px;padding:6px 9px}
+#setup input{font-size:16px}
+main{flex-direction:column;justify-content:space-evenly;overflow:hidden;padding:0 14px 8px}
+#info{position:static;max-width:100%;width:100%;text-align:center}
+#album{font-size:20px;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artist{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#deck{--s:min(52vw,28dvh)}
+#player{position:static;width:100%;max-width:420px}
+.row button{min-height:40px;min-width:48px}
+#shelf{height:22dvh;min-height:130px;padding:14px 14px calc(10px + env(safe-area-inset-bottom))}
+.spine{flex-basis:36px}
+body.pile{grid-template:auto minmax(0,1.5fr) minmax(0,1fr)/minmax(0,1fr)}
+body.pile header{grid-column:1;grid-row:1}
+body.pile main{grid-column:1;grid-row:2;justify-content:flex-end;position:relative}
+body.pile #shelf{grid-column:1;grid-row:3;padding:12px 24px calc(12px + env(safe-area-inset-bottom)) 30px}
+body.pile #head{font-size:20px;margin-bottom:8px}
+body.pile .spine{flex:0 0 38px;height:38px;line-height:38px}
+body.pile #deck{--d:min(78vw,34dvh)}
+body.pile #disc,body.pile #deck.out #disc{left:4px;top:0}
+body.pile #arm{left:calc(var(--d)*.96 + 8px)}
+body.pile #label{font-size:11px}
+#arm{right:2%}
+body.pile #arm{right:auto}
+body.pile #sleeve{width:76px;height:76px;right:10px;top:auto;bottom:150px}
+body.pile #player{position:relative;left:auto;bottom:auto;padding:8px}
+body.pile #bar{margin:0}
+}
+</style>
+</head>
+<body>
+<div id="msg" role="status" hidden></div>
+<section id="setup">
+  <div>
+    <h1>PRATSIE'S SOUNDBOX</h1>
+    <p>Your Liked Songs as a record shelf.</p>
+    <input id="cid" placeholder="Paste your Spotify Client ID" autocomplete="off" spellcheck="false">
+    <button id="login">Connect Spotify</button>
+    <button id="demo">Try the demo (no sound)</button>
+  </div>
+</section>
+<header>
+  <h1>PRATSIE'S SOUNDBOX</h1>
+  <div id="views" role="group" aria-label="View"><button id="vshelf" aria-pressed="true">Shelf</button><button id="vpile" aria-pressed="false">Pile</button></div>
+  <span id="status"></span>
+  <div class="row"><input id="search" type="search" placeholder="Search your shelf"><button id="refresh">Refresh</button><button id="logout">Log out</button></div>
+</header>
+<main>
+  <img id="code" alt="Scan in the Spotify app to open this album" title="Scan with the Spotify app" hidden>
+  <div id="info"><div id="artist"></div><h2 id="album">Pull a record from the shelf</h2><small id="meta"></small></div>
+  <div id="deck">
+    <img id="sleeve" alt="" hidden>
+    <button id="disc" aria-label="Play or pause"><span id="vinyl"><span id="label"><b id="l1">SoundBox</b><span id="l2">33⅓</span></span></span></button>
+    <div id="arm"></div>
+  </div>
+  <div id="player" hidden>
+    <div id="now"><img id="thumb" alt="" hidden><div><div id="track"></div><div id="by"></div></div></div>
+    <div id="bar"><div id="fill"></div></div>
+    <div class="row"><button id="prev" aria-label="Previous">⏮</button><button id="toggle" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">⏭</button><a id="open" target="_blank" rel="noopener">Open in Spotify</a></div>
+  </div>
+</main>
+<nav id="shelf" aria-label="Albums"></nav>
+<div id="cursor" aria-hidden="true" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+const LOCAL = location.hostname === "127.0.0.1";
+const HOME = LOCAL ? "/" : location.pathname.replace(/index\.html$/, "");
+const REDIRECT = LOCAL ? "http://127.0.0.1:5173/callback" : location.origin + HOME;
+const SCOPES = "streaming user-read-email user-read-private user-library-read user-modify-playback-state user-read-playback-state";
+const store = {
+  get: k => { try { return JSON.parse(localStorage.getItem("crate." + k)); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem("crate." + k, JSON.stringify(v)); } catch {} },
+  del: k => { try { localStorage.removeItem("crate." + k); } catch {} }
+};
+let albums = [], player, deviceId, current, state, demo = false;
+
+function say(text, ms = 6000) {
+  $("msg").textContent = text; $("msg").hidden = !text;
+  clearTimeout(say.t); if (text && ms) say.t = setTimeout(() => $("msg").hidden = true, ms);
+}
+const fail = e => say(e.message || String(e), 10000);
+
+/* ---------- sign in (PKCE, no client secret) ---------- */
+const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function login() {
+  const id = $("cid").value.trim();
+  if (!id) return say("Paste your Client ID first.");
+  if (!LOCAL && location.protocol !== "https:") return say("Open the https:// web address of this app.");
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+  const st = b64(crypto.getRandomValues(new Uint8Array(12)));
+  const challenge = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  store.set("cid", id); store.set("verifier", verifier); store.set("state", st);
+  location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+    client_id: id, response_type: "code", redirect_uri: REDIRECT, scope: SCOPES,
+    state: st, code_challenge_method: "S256", code_challenge: challenge });
+}
+async function tokenRequest(params) {
+  const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST",
+    body: new URLSearchParams({ client_id: store.get("cid"), ...params }) });
+  const j = await r.json();
+  if (!r.ok) {
+    if (j.error === "invalid_grant") store.del("token");
+    throw new Error("Sign-in failed: " + (j.error_description || j.error) + ". Reload and connect again.");
+  }
+  store.set("token", { access: j.access_token, refresh: j.refresh_token || params.refresh_token,
+    expires: Date.now() + (j.expires_in - 60) * 1000 });
+}
+let refreshing;
+async function token() {
+  let t = store.get("token");
+  if (!t) throw new Error("Not signed in.");
+  if (Date.now() > t.expires) {
+    refreshing ||= tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh }).finally(() => refreshing = null);
+    await refreshing; t = store.get("token");
+  }
+  return t.access;
+}
+async function api(path, options = {}) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const r = await fetch("https://api.spotify.com/v1" + path, { ...options,
+      headers: { Authorization: "Bearer " + await token(), "Content-Type": "application/json" } });
+    if (r.status === 429) {
+      const wait = Number(r.headers.get("Retry-After")) || 3;
+      if (wait > 60) throw new Error("Spotify rate limit. Try again later.");
+      await new Promise(ok => setTimeout(ok, wait * 1000)); continue;
+    }
+    const text = await r.text();
+    if (!r.ok) throw new Error("Spotify error " + r.status + ": " + text.slice(0, 160));
+    try { return JSON.parse(text); } catch { return null; }
+  }
+  throw new Error("Spotify is busy. Try again shortly.");
+}
+
+/* ---------- library ---------- */
+async function loadLibrary(force) {
+  const saved = store.get("albums2");
+  if (saved && !force) { albums = saved; return drawShelf(); }
+  const map = new Map();
+  for (let offset = 0, total = 1; offset < total; offset += 50) {
+    const page = await api(`/me/tracks?limit=50&offset=${offset}`);
+    total = page.total;
+    for (const { track: t } of page.items) {
+      if (!t || t.is_local || !t.album?.id) continue;
+      if (!map.has(t.album.id)) map.set(t.album.id, {
+        id: t.album.id, name: t.album.name, artist: t.album.artists.map(a => a.name).join(", "),
+        year: (t.album.release_date || "").slice(0, 4), art: t.album.images?.[0]?.url || "",
+        thumb: t.album.images?.at(-1)?.url || "", url: t.album.external_urls?.spotify, tracks: [] });
+      map.get(t.album.id).tracks.push({ uri: t.uri, name: t.name, no: t.disc_number * 1000 + t.track_number });
+    }
+    say(`Stocking the shelf… ${Math.min(offset + 50, total)} of ${total} songs`, 0);
+  }
+  albums = [...map.values()];
+  albums.forEach(a => a.tracks.sort((x, y) => x.no - y.no));
+  store.set("albums2", albums);
+  if (current) { current = shown = albums.find(a => a.id === current.id) || current; }
+  say(albums.length ? "" : "No Liked Songs found on this account.");
+  drawShelf();
+}
+const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const colors = store.get("colors") || {};
+const inkFor = ([r, g, b]) => r * .299 + g * .587 + b * .114 > 140 ? "#111" : "#fff";
+function colorSpine(el, c) { el.style.background = `rgb(${c})`; el.style.color = inkFor(c); }
+let watcher, saveTimer;
+function drawShelf() {
+  const q = $("search").value.toLowerCase();
+  watcher?.disconnect();
+  watcher = new IntersectionObserver(entries => entries.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    watcher.unobserve(target);
+    const a = target.album;
+    dominant(a.thumb || a.art).then(c => {
+      colors[a.id] = c; colorSpine(target, c);
+      clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set("colors", colors), 800);
+    }).catch(() => {});
+  }), { root: $("shelf"), rootMargin: "300px" });
+  const head = document.createElement("h3"); head.id = "head"; head.textContent = "Dig through the stack.";
+  $("shelf").replaceChildren(head, ...albums.filter(a => (a.name + " " + a.artist).toLowerCase().includes(q)).map(a => {
+    const b = document.createElement("button");
+    b.className = "spine" + (a === current ? " on" : "");
+    b.textContent = a.name + " · " + a.artist; b.title = b.textContent; b.album = a;
+    b.style.background = `hsl(${hue(a.id)} 42% 38%)`; b.style.color = "#fff";
+    const known = a.color || colors[a.id];
+    if (known) colorSpine(b, known); else watcher.observe(b);
+    b.onclick = () => pick(a).catch(fail);
+    return b;
+  }));
+}
+function setView(view) {
+  const pile = view === "pile";
+  document.querySelectorAll(".flyer").forEach(e => e.remove()); $("sleeve").style.visibility = ""; $("deck").classList.remove("away");
+  document.body.classList.toggle("pile", pile);
+  $("vpile").setAttribute("aria-pressed", pile); $("vshelf").setAttribute("aria-pressed", !pile);
+  store.set("view", view);
+  document.querySelector(".spine.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/* ---------- record changes ---------- */
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = ms => new Promise(ok => setTimeout(ok, still ? 0 : ms));
+const spineOf = a => [...document.querySelectorAll(".spine")].find(e => e.album === a);
+const markGap = () => document.querySelectorAll(".spine").forEach(e => e.classList.toggle("on", e.album === current));
+// a record travelling between its spine and the sleeve position
+function fly(a, spine, cover, back) {
+  const from = spine.getBoundingClientRect(), pile = document.body.classList.contains("pile");
+  const el = document.createElement("div"); el.className = "flyer";
+  Object.assign(el.style, { left: cover.left + "px", top: cover.top + "px", width: cover.width + "px", height: cover.height + "px" });
+  const img = document.createElement("img"); img.src = a.art; img.alt = "";
+  const face = document.createElement("span"); face.style.background = spine.style.background;
+  el.append(img, face); document.body.append(el);
+  const dx = from.left + from.width / 2 - cover.left - cover.width / 2, dy = from.top + from.height / 2 - cover.top - cover.height / 2;
+  const sx = from.width / cover.width, sy = from.height / cover.height;
+  const frames = [
+    { transform: `translate(${dx}px,${dy}px) perspective(900px) rotate(0deg) scale(${sx},${sy})` },
+    { transform: `translate(${dx * .55}px,${dy * .55 - (pile ? 0 : 50)}px) perspective(900px) rotate(${pile ? -28 : 0}deg) rotateY(${pile ? 0 : 35}deg) scale(${(sx + 1) / 2},${(sy + 1) / 2})`, offset: .45 },
+    { transform: "translate(0,0) perspective(900px) rotate(0deg) scale(1,1)" }];
+  const fade = [{ opacity: 1 }, { opacity: 0, offset: .4 }, { opacity: 0 }];
+  const flip = list => back ? list.slice().reverse().map(f => "offset" in f ? { ...f, offset: 1 - f.offset } : f) : list;
+  const timing = { duration: still ? 0 : 750, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" };
+  face.animate(flip(fade), timing);
+  return el.animate(flip(frames), timing).finished.catch(() => {}).then(() => el.remove());
+}
+let picks = 0, ready = Promise.resolve(), shown;
+async function change(a, mine) {
+  const sleeve = $("sleeve"), deck = $("deck");
+  document.querySelectorAll(".flyer").forEach(e => e.remove());
+  if (deck.classList.contains("out")) { deck.classList.remove("out"); await wait(550); } // disc goes back in
+  if (mine !== picks) return;
+  const old = shown; shown = a;
+  $("album").textContent = a.name; $("artist").textContent = a.artist;
+  $("meta").textContent = [a.year, a.tracks.length + " liked song" + (a.tracks.length > 1 ? "s" : "")].filter(Boolean).join(" · ");
+  $("l1").textContent = a.name.slice(0, 40); $("l2").textContent = a.artist.slice(0, 40);
+  if (a.color) paint(a.color); else dominant(a.art).then(c => mine === picks && paint(c)).catch(() => {});
+  sleeve.hidden = false; sleeve.style.visibility = "hidden"; deck.classList.add("away");
+  if (a.art) sleeve.src = a.art; else sleeve.removeAttribute("src");
+  const cover = sleeve.getBoundingClientRect(), moves = [];
+  const incoming = spineOf(a), outgoing = old && old !== a && spineOf(old);
+  if (outgoing) { // old sleeve returns to its slot
+    outgoing.classList.add("on");
+    moves.push(fly(old, outgoing, cover, true).then(() => outgoing.classList.toggle("on", outgoing.album === current)));
+  }
+  if (incoming && a.art) moves.push(wait(180).then(() => mine === picks && fly(a, incoming, cover)));
+  await Promise.all(moves);
+  if (mine !== picks) return;
+  sleeve.style.visibility = ""; deck.classList.remove("away"); markGap();
+  deck.classList.add("out"); await wait(700); // disc comes out; needle waits for you
+}
+
+/* ---------- colour from cover art ---------- */
+function paint(rgb) {
+  const [r, g, b] = rgb;
+  document.body.style.setProperty("--bg", `rgb(${r},${g},${b})`);
+  document.body.style.setProperty("--ink", r * .299 + g * .587 + b * .114 > 140 ? "#111" : "#fff");
+}
+function dominant(url) {
+  return new Promise((ok, no) => {
+    const img = new Image(); img.crossOrigin = "anonymous"; img.onerror = no;
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 32;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, 32, 32);
+      const d = x.getImageData(0, 0, 32, 32).data, bins = {};
+      for (let i = 0; i < d.length; i += 4) {
+        const k = (d[i] >> 5) + "," + (d[i+1] >> 5) + "," + (d[i+2] >> 5);
+        const s = bins[k] ||= [0, 0, 0, 0]; s[0]++; s[1] += d[i]; s[2] += d[i+1]; s[3] += d[i+2];
+      }
+      const top = Object.values(bins).sort((a, b) => b[0] - a[0])[0];
+      ok(top.slice(1).map(v => Math.round(v / top[0])));
+    };
+    img.src = url;
+  });
+}
+
+/* ---------- playback ---------- */
+function thumb(src) { $("thumb").hidden = !src; if (src) $("thumb").src = src; }
+let idx = 0, loaded = false, starting = false, demoAt = 0;
+function setPlaying(on) {
+  document.body.classList.toggle("playing", on);
+  $("toggle").textContent = on ? "❚❚" : "▶";
+}
+function showCued() {
+  const t = current.tracks[idx];
+  $("track").textContent = t.name || current.name; $("by").textContent = current.artist; thumb(current.art);
+}
+// choosing a record only puts it on the deck
+async function pick(a) {
+  player?.activateElement();
+  if (a === current) return;
+  const mine = ++picks, wasLoaded = loaded;
+  current = a; idx = 0; loaded = false; state = null; demoAt = 0;
+  setPlaying(false); markGap(); $("fill").style.width = "0"; $("arm").style.removeProperty("--a");
+  $("player").hidden = false; $("open").href = a.url || "https://open.spotify.com";
+  $("code").hidden = demo; if (!demo) $("code").src = "https://scannables.scdn.co/uri/plain/png/000000/white/320/spotify:album:" + a.id;
+  showCued();
+  if (wasLoaded) player?.pause().catch(() => {});
+  ready = change(a, mine);
+  await ready;
+}
+async function start(i) {
+  if (starting) return;
+  idx = i; showCued();
+  if (demo) { loaded = true; demoAt = 0; return setPlaying(true); }
+  if (!deviceId) return say("Player is still connecting. Press play again in a few seconds.");
+  starting = true;
+  const mine = picks;
+  try {
+    loaded = true;
+    await api("/me/player/play?device_id=" + deviceId, { method: "PUT",
+      body: JSON.stringify({ uris: current.tracks.map(t => t.uri), offset: { position: idx } }) });
+    if (mine !== picks) await player.pause();
+  } catch (e) { loaded = false; setPlaying(false); throw e; }
+  finally { starting = false; }
+}
+async function toggle() {
+  if (!current) return;
+  player?.activateElement();
+  const mine = picks; await ready; if (mine !== picks) return;
+  if (!loaded) return start(idx);
+  if (demo) return setPlaying(!document.body.classList.contains("playing"));
+  await player.togglePlay();
+}
+// previous / next: within the record first, then on to the neighbouring record
+async function step(d) {
+  if (!current) return;
+  player?.activateElement();
+  const mine = picks; await ready; if (mine !== picks) return;
+  const position = demo ? demoAt : state ? state.position + (state.paused ? 0 : Date.now() - state.at) : 0;
+  if (d < 0 && loaded && position > 3000) {
+    if (demo) return demoAt = 0;
+    return player.seek(0);
+  }
+  if (current.tracks[idx + d]) return start(idx + d);
+  const list = [...document.querySelectorAll(".spine")].map(e => e.album);
+  if (!list.length) return;
+  const at = list.indexOf(current);
+  const a = list[at < 0 ? 0 : (at + d + list.length) % list.length];
+  if (a === current) return start(idx);
+  spineOf(a).scrollIntoView({ block: "nearest", inline: "nearest" });
+  const changing = pick(a), now = picks; await changing;
+  if (now === picks) await start(d < 0 ? a.tracks.length - 1 : 0);
+}
+function seek(e) {
+  if (!loaded) return;
+  const box = $("bar").getBoundingClientRect(), r = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+  if (demo) return demoAt = r * 30000;
+  if (state) player.seek(Math.round(r * state.duration)).catch(fail);
+}
+function startPlayer() {
+  window.onSpotifyWebPlaybackSDKReady = () => {
+    player = new Spotify.Player({ name: "Pratsie's SoundBox", volume: .7,
+      getOAuthToken: cb => token().then(cb).catch(fail) });
+    player.addListener("ready", e => { deviceId = e.device_id; say("Ready. Pull a record."); });
+    player.addListener("not_ready", () => { deviceId = null; say("Player went offline."); });
+    for (const n of ["initialization_error", "authentication_error", "account_error", "playback_error"])
+      player.addListener(n, e => say(n.replace("_", " ") + ": " + e.message, 10000));
+    player.addListener("autoplay_failed", () => say("Browser blocked autoplay. Press play."));
+    player.addListener("player_state_changed", s => {
+      const t = s?.track_window.current_track;
+      if (!loaded || !current) return;
+      if (!t) { loaded = false; state = null; return setPlaying(false); } // moved to another device
+      const i = current.tracks.findIndex(x => x.uri === t.uri || x.uri === t.linked_from?.uri);
+      if (i < 0) return; // late event from the previous record
+      idx = i; state = { ...s, at: Date.now() };
+      setPlaying(!s.paused);
+      $("track").textContent = t.name; $("by").textContent = t.artists.map(a => a.name).join(", ");
+      thumb(t.album.images?.[0]?.url);
+    });
+    player.connect();
+  };
+  const s = document.createElement("script"); s.src = "https://sdk.scdn.co/spotify-player.js";
+  s.onerror = () => say("Could not load Spotify's player. Check your connection or ad blocker.", 0);
+  document.body.append(s);
+}
+setInterval(() => {
+  const on = document.body.classList.contains("playing");
+  $("status").textContent = current ? (on ? "● Now spinning" : "Paused") : "";
+  if (demo && on) demoAt = (demoAt + 500) % 30000;
+  if (demo && loaded) { $("fill").style.width = demoAt / 300 + "%"; $("arm").style.setProperty("--a", 34 + demoAt / 30000 * 14 + "deg"); }
+  if (!state) return;
+  const pos = state.position + (state.paused ? 0 : Date.now() - state.at);
+  const done = Math.min(1, pos / state.duration || 0);
+  $("fill").style.width = done * 100 + "%";
+  $("arm").style.setProperty("--a", 34 + done * 14 + "deg"); // needle tracks inwards
+}, 500);
+$("code").onerror = () => $("code").hidden = true;
+$("vshelf").onclick = () => setView("shelf");
+$("vpile").onclick = () => setView("pile");
+$("disc").addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse" || !current) return;
+  const c = $("cursor"); c.hidden = false; c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px";
+  c.textContent = document.body.classList.contains("playing") ? "LIFT" : "DROP";
+});
+$("disc").addEventListener("pointerleave", () => $("cursor").hidden = true);
+setView(store.get("view") || "shelf");
+
+/* ---------- start ---------- */
+$("login").onclick = () => login().catch(fail);
+$("demo").onclick = () => {
+  demo = true; $("setup").hidden = true;
+  const words = ["Night", "Paper", "Salt", "Amber", "Quiet", "Neon", "River", "Glass"];
+  albums = Array.from({ length: 48 }, (_, i) => {
+    const h = i * 47 % 360, color = [0, 8, 4].map(n => {
+      const k = (n + h / 30) % 12; return Math.round(255 * (.45 - .2 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+    const name = words[i % 8] + " " + ["Hours", "Maps", "Season", "Signals", "Garden", "Motel"][i % 6];
+    const art = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="rgb(${color})"/><circle cx="${120 + i % 5 * 40}" cy="180" r="100" fill="#fff9"/><rect y="280" width="400" height="30" fill="#0008"/></svg>`);
+    return { id: "demo" + i, name, artist: "Demo Artist " + (i + 1), year: String(1970 + i), art, color, tracks: [1, 2, 3].map(n => ({ uri: "d" + i + "-" + n, name: "Track " + n })) };
+  });
+  drawShelf();
+};
+$("search").oninput = drawShelf;
+$("refresh").onclick = () => demo ? say("Demo mode.") : loadLibrary(true).catch(fail);
+$("logout").onclick = () => { player?.disconnect(); ["token", "albums", "albums2", "colors", "verifier", "state"].forEach(store.del); location.replace(HOME); };
+$("disc").onclick = $("toggle").onclick = () => toggle().catch(fail);
+$("bar").onclick = seek;
+$("prev").onclick = () => step(-1).catch(fail);
+$("next").onclick = () => step(1).catch(fail);
+$("shelf").addEventListener("wheel", e => { if (!document.body.classList.contains("pile") && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $("shelf").scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+addEventListener("keydown", e => { if (e.code === "Space" && !e.target.closest("input,button,a")) { e.preventDefault(); toggle().catch(fail); } });
+
+(async () => {
+  $("cid").value = store.get("cid") || "";
+  const q = new URLSearchParams(location.search);
+  if (q.has("code") || q.has("error")) {
+    history.replaceState(null, "", HOME);
+    if (q.get("error")) throw new Error("Spotify sign-in was cancelled: " + q.get("error"));
+    if (!q.get("code") || q.get("state") !== store.get("state")) throw new Error("Sign-in check failed. Connect again.");
+    await tokenRequest({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: REDIRECT, code_verifier: store.get("verifier") });
+  }
+  if (!store.get("token")) return;
+  $("setup").hidden = true;
+  startPlayer();
+  await loadLibrary(false);
+})().catch(fail);
+</script>
+</body>
+</html>
